@@ -1,6 +1,6 @@
 mod common;
 
-use common::{Look, SANS, font, pictures};
+use common::{Look, SANS, font, khmer, pictures};
 use engraving_kit::face::{face, fonts};
 use engraving_kit::sort::{Kind, family, kinds};
 
@@ -21,6 +21,16 @@ fn each_shape_finds_its_compartment() {
     let ship = of(font("Ship", "Regular", Look { wide: 720.0, round: 0.25, ..SANS }));
     assert!(ship.contains(&Scifi) && !ship.contains(&Block), "{ship:?}");
     assert_eq!(of(pictures("Dots")), [Symbols]);
+}
+
+#[test]
+fn a_font_for_another_script_is_no_font_of_symbols() {
+    let data = khmer("Angkor");
+    let read = face(&fonts(&data)[0]).unwrap();
+    assert_eq!(kinds(&read), [Kind::Sans]);
+    // It shows itself with its letters, not with its points and commas.
+    assert_eq!(read.own.chars().next(), Some('\u{1780}'));
+    assert_eq!(of(khmer("Angkor Serif")), [Kind::Serif]);
 }
 
 #[test]

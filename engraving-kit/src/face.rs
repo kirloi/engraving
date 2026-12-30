@@ -144,12 +144,24 @@ pub fn face(font: &FontRef) -> Option<Face> {
     })
 }
 
-/// The first signs of a font that something is drawn for.
+/// Whether a sign is a letter of a writing system other than ours.
+pub fn is_foreign(c: char) -> bool {
+    c > '\u{24f}' && c.is_alphabetic() && !('\u{2000}'..'\u{2c00}').contains(&c)
+}
+
+/// The first signs of a font that something is drawn for: letters, when it is made for another
+/// writing system, and before anything else than points and commas.
 fn own(font: &FontRef) -> String {
     let glyphs = font.outline_glyphs();
     let mut all: Vec<(u32, GlyphId)> = font.charmap().mappings().filter(|(c, _)| *c > 0x20).collect();
     all.sort_unstable();
     all.dedup_by_key(|(_, g)| *g);
+    let is = |c: u32, what: fn(char) -> bool| char::from_u32(c).is_some_and(what);
+    if all.iter().filter(|(c, _)| is(*c, is_foreign)).count() >= 20 {
+        all.retain(|(c, _)| is(*c, is_foreign));
+    } else {
+        all.sort_by_key(|(c, _)| is(*c, |c| c.is_ascii_punctuation()));
+    }
     let drawn = all.into_iter().filter(|(_, g)| crate::measure::outline(&glyphs, *g).is_some());
     drawn.filter_map(|(c, _)| char::from_u32(c)).filter(|c| !c.is_whitespace()).take(14).collect()
 }

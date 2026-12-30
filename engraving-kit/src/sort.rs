@@ -162,8 +162,9 @@ pub fn kinds(face: &Face) -> Vec<Kind> {
     // Too few letters to be written with, or made of pictures.
     if m.letters < 20 || m.reads < 0.45 || says(&words, SYMBOLS) {
         // A font for another writing system is not a font of symbols.
-        if m.letters < 20 && face.scripts.iter().any(|s| s != "Latin") && !says(&words, SYMBOLS) {
-            return vec![Kind::Sans];
+        let is_foreign = face.own.chars().next().is_some_and(crate::face::is_foreign);
+        if m.letters < 20 && is_foreign && !says(&words, SYMBOLS) {
+            return vec![if says(&words, &["serif"]) { Kind::Serif } else { Kind::Sans }];
         }
         return vec![Kind::Symbols];
     }

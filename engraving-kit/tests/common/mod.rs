@@ -106,8 +106,19 @@ pub fn pictures(family: &str) -> Vec<u8> {
     })
 }
 
+/// A font for Khmer, with a point and a comma, and none of our letters.
+pub fn khmer(family: &str) -> Vec<u8> {
+    let letters = ['!', ','].into_iter().chain('\u{1780}'..='\u{17b3}').collect();
+    write_for(letters, family, "Regular", 400, |_| (Circle::new((300.0, 300.0), 200.0).to_path(0.5), 600.0))
+}
+
 fn write(family: &str, style: &str, weight: u16, draw: impl Fn(char) -> (BezPath, f64)) -> Vec<u8> {
-    let letters: Vec<char> = ('A'..='Z').chain('a'..='z').chain('0'..='9').collect();
+    write_for(('A'..='Z').chain('a'..='z').chain('0'..='9').collect(), family, style, weight, draw)
+}
+
+fn write_for(
+    letters: Vec<char>, family: &str, style: &str, weight: u16, draw: impl Fn(char) -> (BezPath, f64),
+) -> Vec<u8> {
     let mut glyf = GlyfLocaBuilder::new();
     let mut rooms = vec![LongMetric::new(500, 0)];
     glyf.add_glyph(&Glyph::Empty).unwrap();

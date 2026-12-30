@@ -22,6 +22,9 @@ unsafe extern "C" {
     fn CFURLCreateFromFileSystemRepresentation(
         allocator: Ref, bytes: *const u8, size: c_long, folder: u8,
     ) -> Ref;
+    fn CFURLGetFileSystemRepresentation(url: Ref, absolute: u8, bytes: *mut u8, room: c_long) -> u8;
+    fn CFArrayGetCount(array: Ref) -> c_long;
+    fn CFArrayGetValueAtIndex(array: Ref, at: c_long) -> Ref;
     fn CFErrorGetCode(error: Ref) -> c_long;
     fn CFRelease(what: Ref);
 }
@@ -31,6 +34,7 @@ unsafe extern "C" {
     fn CTFontManagerRegisterFontsForURL(url: Ref, scope: u32, error: *mut Ref) -> bool;
     fn CTFontManagerUnregisterFontsForURL(url: Ref, scope: u32, error: *mut Ref) -> bool;
     fn CTFontManagerGetScopeForURL(url: Ref) -> u32;
+    fn CTFontManagerCopyAvailableFontURLs() -> Ref;
 }
 
 fn with_url<T>(file: &Path, act: impl FnOnce(Ref) -> T) -> io::Result<T> {
@@ -100,22 +104,61 @@ pub fn is_on(desk: &Desk, entry: &str, file: &Path) -> bool {
     with_url(file, |url| unsafe { CTFontManagerGetScopeForURL(url) } == FOR_USER).unwrap_or(false)
 }
 
-/// A font in one of the system's folders is on by being there.
+/// This user's own folder of fonts.
+fn own() -> PathBuf {
+    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join("Library/Fonts")
+}
+
+/// A font in this user's folder is on by being there. One from elsewhere has to be registered.
 pub fn restore(desk: &Desk, entry: &str, file: &Path) -> io::Result<()> {
-    if desk.is_live { Ok(()) } else { std::fs::write(note(desk, entry), file.as_os_str().as_bytes()) }
+    if !desk.is_live {
+        return std::fs::write(note(desk, entry), file.as_os_str().as_bytes());
+    }
+    if file.starts_with(own()) { Ok(()) } else { change(file, CTFontManagerRegisterFontsForURL, ALREADY) }
 }
 
 /// macOS tells the apps itself.
 pub fn announce() {}
 
+/// The file of every font that apps can use now. A file with many fonts comes once.
+fn available() -> std::collections::BTreeSet<PathBuf> {
+    let mut out = std::collections::BTreeSet::new();
+    // SAFETY: the array is ours to release, and what is in it lives as long as it does. The size
+    // given is that of `bytes`, which ends with a zero when the call succeeds.
+    unsafe {
+        let all = CTFontManagerCopyAvailableFontURLs();
+        if all.is_null() {
+            return out;
+        }
+        for at in 0..CFArrayGetCount(all) {
+            let mut bytes = [0u8; 4096];
+            let url = CFArrayGetValueAtIndex(all, at);
+            if CFURLGetFileSystemRepresentation(url, 1, bytes.as_mut_ptr(), bytes.len() as c_long) != 0 {
+                let size = bytes.iter().position(|b| *b == 0).unwrap_or(0);
+                out.insert(PathBuf::from(std::ffi::OsStr::from_bytes(&bytes[..size])));
+            }
+        }
+        CFRelease(all);
+    }
+    out
+}
+
 pub fn installed(desk: &Desk) -> Vec<Installed> {
     if !desk.is_live {
         return Vec::new();
     }
-    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-    let mut out = super::super::take::fonts_in(&home.join("Library/Fonts"), Origin::User);
+    let mut out = super::super::take::fonts_in(&own(), Origin::User);
     out.extend(super::super::take::fonts_in(Path::new("/Library/Fonts"), Origin::Everyone));
     out.extend(super::super::take::fonts_in(Path::new("/System/Library/Fonts"), Origin::System));
+    // What is on without being in one of those folders was turned on where it is.
+    let system = [own(), "/Library".into(), "/System".into(), "/Network".into()];
+    let others = available().into_iter().filter(|p| !system.iter().any(|s| p.starts_with(s)));
+    out.extend(others.map(|path| Installed {
+        entry: path.to_string_lossy().into_owned(),
+        path,
+        origin: Origin::Manager,
+        who: None,
+    }));
     out
 }
 

@@ -90,7 +90,7 @@ impl Default for Settings {
 }
 
 /// Raised when what is measured changes, so that every font is measured again.
-const MEASURED: u32 = 2;
+const MEASURED: u32 = 3;
 
 #[derive(Default, Serialize, Deserialize)]
 struct Index {

@@ -226,8 +226,11 @@ pub struct InstalledFonts {
 
 #[tauri::command(async)]
 pub fn installed(app: AppHandle) -> InstalledFonts {
-    let desk = library(&app).desk.clone();
-    let (read, systems) = take::read(desk.installed());
+    let (desk, ours) = {
+        let library = library(&app);
+        (library.desk.clone(), library.choices.on.values().map(|o| o.file.clone()).collect())
+    };
+    let (read, systems) = take::read(take::installed(&desk, &ours));
     let fonts = take::shown(&library(&app), &read);
     *shared(&app).installed.lock().unwrap() = read;
     InstalledFonts { fonts, systems, home: shared(&app).home.display().to_string() }

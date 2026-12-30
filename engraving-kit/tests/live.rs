@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use common::{SANS, font, place, put};
 use engraving_kit::system::{Desk, Installed, Origin};
+use engraving_kit::take::installed;
 
 /// Whether a program that opens now finds the font, twice: a Mac and Linux have one way to ask.
 #[cfg(not(windows))]
@@ -67,7 +68,7 @@ fn apps_see_a_font_only_while_it_is_on() {
     let (is_on, while_on) = (desk.is_on(&entry, &file), seen("Engraving Live Test"));
     // Linux lists the link, by the name it was given.
     let is_it = |f: &Installed| f.path == file || f.entry == entry;
-    let origin = desk.installed().into_iter().find(is_it).map(|f| f.origin);
+    let origin = installed(&desk, &[file.clone()].into()).into_iter().find(is_it).map(|f| f.origin);
     desk.turn_off(&entry, &file).unwrap();
     desk.announce();
     // GDI knows at once. DirectWrite hears it from a service of Windows, which takes a moment.
@@ -81,6 +82,30 @@ fn apps_see_a_font_only_while_it_is_on() {
     assert_eq!((is_on, while_on), (true, (true, true)));
     assert_eq!(origin, Some(Origin::Ours));
     assert_eq!((desk.is_on(&entry, &file), after), (false, (false, false)));
+}
+
+/// On a Mac the other managers turn fonts on the way Engraving does.
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "changes the real list of fonts for a moment"]
+fn another_managers_font_is_found_taken_and_given_back() {
+    use engraving_kit::{library::Library, take::read};
+    let at = place("live-manager");
+    let file = put(&at.join("theirs"), "theirs.ttf", &font("Engraving Manager Test", "Regular", SANS));
+    let mut lib = Library::open(at.join("data"), Desk::default());
+    lib.desk.turn_on(&file, "theirs").unwrap();
+    let was: Vec<Installed> =
+        installed(&lib.desk, &[].into()).into_iter().filter(|f| f.path == file).collect();
+    assert_eq!(was.iter().map(|f| f.origin).collect::<Vec<_>>(), [Origin::Manager]);
+    let entry = was[0].entry.clone();
+    let out = lib.take(read(was).0, &at.join("home"), true, &at.join("jobs.json"));
+    let on = lib.choices.on.values().next().map(|o| lib.desk.is_on(&o.entry, &o.file));
+    let taken = (out.done, on, lib.desk.is_on(&entry, &file), file.is_file());
+    let hash = lib.choices.taken[0].hash.clone();
+    lib.put_back(&hash, &entry, &at.join("jobs.json")).unwrap();
+    let back = lib.desk.is_on(&entry, &file);
+    lib.desk.turn_off(&entry, &file).unwrap();
+    assert_eq!((taken, back), ((1, Some(true), false, true), true));
 }
 
 /// A Mac and Linux turn a font on because it is in a folder, so this can only be seen there.

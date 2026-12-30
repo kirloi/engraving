@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::folder::{self, FontFile};
 use crate::library::{Failure, Library, Outcome, title};
 use crate::saved_file;
-use crate::system::{self, Installed, Origin};
+use crate::system::{self, Desk, Installed, Origin};
 
 /// A font that was taken over, and how to put it back.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -57,6 +57,19 @@ pub fn fonts_in(folder: &Path, origin: Origin) -> Vec<Installed> {
         .collect()
 }
 
+/// What is installed, with the files that Engraving itself turned on marked as such: a Mac
+/// doesn't say who turned a font on.
+pub fn installed(desk: &Desk, ours: &BTreeSet<PathBuf>) -> Vec<Installed> {
+    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let ours: BTreeSet<PathBuf> = ours.iter().map(|p| real(p)).collect();
+    let mut out = desk.installed();
+    if cfg!(target_os = "macos") {
+        let others = out.iter_mut().filter(|f| f.origin == Origin::Manager);
+        others.filter(|f| ours.contains(&real(&f.path))).for_each(|f| f.origin = Origin::Ours);
+    }
+    out
+}
+
 /// Reads every installed font. What the system came with is only counted.
 pub fn read(installed: Vec<Installed>) -> (Vec<(Installed, FontFile)>, usize) {
     use rayon::prelude::*;
@@ -83,6 +96,11 @@ pub fn shown(library: &Library, read: &[(Installed, FontFile)]) -> Vec<Shown> {
             } else if font.origin == Origin::User && !cfg!(windows) && font.path.is_symlink() {
                 // A link that points from where it is would lead nowhere from another folder.
                 Some("It is a link to a file somewhere else. Add the folder of that file to the library instead.")
+            } else if cfg!(target_os = "macos")
+                && font.origin == Origin::Manager
+                && !library.desk.is_on(&font.entry, &font.path)
+            {
+                Some("Another app keeps it on until that app is closed. Turn it off there.")
             } else if face.is_none() {
                 Some("It is an old kind of font that Engraving can’t read.")
             } else {

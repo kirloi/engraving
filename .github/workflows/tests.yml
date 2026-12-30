@@ -40,13 +40,17 @@ jobs:
           restore-keys: rust-${{ matrix.os }}-
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
+      # Each step runs even when one before it failed: a free Mac can take hours to come by.
+      - run: cargo test --locked --no-fail-fast
+        if: ${{ !cancelled() }}
       # These computers are thrown away afterwards, so their real list of fonts can be used.
       - run: cargo test --locked -p engraving-kit --test live -- --ignored --nocapture
+        if: ${{ !cancelled() }}
       - run: node --test "app/tests/*.test.js"
-      # Nobody here has a Mac. This shows that the window opens, with fonts in it.
+        if: ${{ !cancelled() }}
+      # This shows that the window opens, with fonts in it.
       - name: Window on a Mac
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && !cancelled()
         run: |
           cargo build --locked -p engraving
           mkdir -p trial/data

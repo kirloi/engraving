@@ -101,8 +101,8 @@ pub fn is_on(desk: &Desk, entry: &str, file: &Path) -> bool {
 }
 
 /// A font in one of the system's folders is on by being there.
-pub fn restore(_: &Desk, _: &str, _: &Path) -> io::Result<()> {
-    Ok(())
+pub fn restore(desk: &Desk, entry: &str, file: &Path) -> io::Result<()> {
+    if desk.is_live { Ok(()) } else { std::fs::write(note(desk, entry), file.as_os_str().as_bytes()) }
 }
 
 /// macOS tells the apps itself.

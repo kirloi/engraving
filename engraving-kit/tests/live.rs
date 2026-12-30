@@ -83,6 +83,47 @@ fn apps_see_a_font_only_while_it_is_on() {
     assert_eq!((desk.is_on(&entry, &file), after), (false, (false, false)));
 }
 
+/// A Mac and Linux turn a font on because it is in a folder, so this can only be seen there.
+#[cfg(not(windows))]
+#[test]
+#[ignore = "puts a font among those of this user for a moment"]
+fn a_font_of_this_user_is_taken_over_and_put_back() {
+    use engraving_kit::{library::Library, take::read};
+    let wait = |is_there: bool| {
+        let start = Instant::now();
+        while seen("Engraving Taken Test").0 != is_there && start.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        println!("{is_there} after {:.1?}", start.elapsed());
+        seen("Engraving Taken Test").0 == is_there
+    };
+    let at = place("live-take");
+    let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap());
+    let own = if cfg!(target_os = "macos") { "Library/Fonts" } else { ".local/share/fonts" };
+    let old =
+        put(&home.join(own), "engraving-taken-test.ttf", &font("Engraving Taken Test", "Regular", SANS));
+    let mut lib = Library::open(at.join("data"), Desk::default());
+    lib.desk.announce();
+    let was_seen = wait(true);
+    let was: Vec<Installed> = lib.desk.installed().into_iter().filter(|f| f.path == old).collect();
+    assert_eq!(was.len(), 1);
+    let entry = was[0].entry.clone();
+
+    let out = lib.take(read(was).0, &at.join("home"), true, &at.join("jobs.json"));
+    println!("{:?}", out.failed.iter().map(|f| &f.why).collect::<Vec<_>>());
+    let is_taken = (out.done, old.exists(), wait(true));
+    let hash = lib.choices.taken[0].hash.clone();
+    lib.turn_off(std::slice::from_ref(&hash));
+    lib.desk.announce();
+    let is_off = wait(false);
+    lib.put_back(&hash, &entry, &at.join("jobs.json")).unwrap();
+    let is_back = (old.exists(), wait(true));
+    // Out of the way again, whatever came of it.
+    std::fs::rename(&old, at.join("done.ttf")).unwrap();
+    lib.desk.announce();
+    assert_eq!((was_seen, is_taken, is_off, is_back), (true, (1, false, true), true, (true, true)));
+}
+
 /// Only looks. Nothing is changed.
 #[test]
 #[ignore = "depends on the fonts of this computer"]

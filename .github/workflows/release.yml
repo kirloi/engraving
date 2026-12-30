@@ -16,6 +16,8 @@ permissions:
 jobs:
   build:
     strategy:
+      # What is wrong with one system’s installer says nothing about the others.
+      fail-fast: false
       matrix:
         include:
           - os: windows-latest
@@ -86,7 +88,8 @@ jobs:
               ;;
             macOS)
               folder /System/Library/Fonts/Supplemental
-              hdiutil attach -nobrowse -mountpoint "$PWD/disk" target/universal-apple-darwin/release/bundle/dmg/*.dmg
+              # It shows the licence first, and waits for a yes.
+              (yes || true) | PAGER=cat hdiutil attach -nobrowse -mountpoint "$PWD/disk" target/universal-apple-darwin/release/bundle/dmg/*.dmg > /dev/null
               cp -R disk/Engraving.app /Applications/
               hdiutil detach "$PWD/disk"
               codesign --verify --deep --strict /Applications/Engraving.app

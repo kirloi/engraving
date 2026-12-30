@@ -116,7 +116,8 @@ fn a_font_of_this_user_is_taken_over_and_put_back() {
     use engraving_kit::{library::Library, take::read};
     let wait = |is_there: bool| {
         let start = Instant::now();
-        while seen("Engraving Taken Test").0 != is_there && start.elapsed() < Duration::from_secs(30) {
+        // A Mac looks into the folder when it gets to it. Mostly that is 2 seconds, once it was over 30.
+        while seen("Engraving Taken Test").0 != is_there && start.elapsed() < Duration::from_secs(120) {
             std::thread::sleep(Duration::from_millis(500));
         }
         println!("{is_there} after {:.1?}", start.elapsed());

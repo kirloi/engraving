@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What a Linux software centre shows about the .deb: the name, the words and, through the launcher, the logo. -->
+<component type="desktop-application">
+  <id>io.github.kirloi.engraving</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Engraving</name>
+  <summary>Every font you have, sorted by its shape</summary>
+  <developer id="io.github.kirloi">
+    <name>kirloi</name>
+  </developer>
+  <description>
+    <p>A font manager that sorts your fonts by the shapes of their letters: serif, mono, block, sci-fi and more. Turn fonts on when you need them, without installing them, and keep your library when a network drive is away.</p>
+  </description>
+  <launchable type="desktop-id">Engraving.desktop</launchable>
+  <url type="homepage">https://github.com/kirloi/engraving</url>
+  <url type="bugtracker">https://github.com/kirloi/engraving/issues</url>
+  <branding>
+    <color type="primary">#ff002b</color>
+  </branding>
+  <content_rating type="oars-1.1" />
+</component>

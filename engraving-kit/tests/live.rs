@@ -7,7 +7,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use common::{SANS, font, place, put};
-use engraving_kit::system::{Desk, Origin};
+use engraving_kit::system::{Desk, Installed, Origin};
 
 /// Whether a program that opens now finds the font, twice: a Mac and Linux have one way to ask.
 #[cfg(not(windows))]
@@ -65,7 +65,9 @@ fn apps_see_a_font_only_while_it_is_on() {
     let entry = desk.turn_on(&file, "Engraving Live Test Regular").unwrap();
     desk.announce();
     let (is_on, while_on) = (desk.is_on(&entry, &file), seen("Engraving Live Test"));
-    let origin = desk.installed().into_iter().find(|f| f.path == file).map(|f| f.origin);
+    // Linux lists the link, by the name it was given.
+    let is_it = |f: &Installed| f.path == file || f.entry == entry;
+    let origin = desk.installed().into_iter().find(is_it).map(|f| f.origin);
     desk.turn_off(&entry, &file).unwrap();
     desk.announce();
     // GDI knows at once. DirectWrite hears it from a service of Windows, which takes a moment.
